@@ -110,8 +110,17 @@ def load_csv(csv_path: Path) -> int:
     staging_name = f"__stage_{table_name}_{uuid.uuid4().hex}"
     settings = PostgresSettings.from_environment()
     columns = sql.SQL(", ").join(sql.Identifier(name) for name in headers)
+    target_columns = sql.SQL(", ").join(
+        [
+            *(sql.Identifier(name) for name in headers),
+            sql.Identifier("_loaded_at"),
+        ]
+    )
     definitions = sql.SQL(", ").join(
-        sql.SQL("{} TEXT").format(sql.Identifier(name)) for name in headers
+        [
+            *(sql.SQL("{} TEXT").format(sql.Identifier(name)) for name in headers),
+            sql.SQL("_loaded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP"),
+        ]
     )
     staging_table = sql.Identifier("raw", staging_name)
     target_table = sql.Identifier("raw", table_name)
@@ -130,6 +139,16 @@ def load_csv(csv_path: Path) -> int:
             cursor.execute(
                 sql.SQL("CREATE TABLE {} ({})").format(staging_table, definitions)
             )
+            cursor.execute(
+                sql.SQL("CREATE TABLE IF NOT EXISTS {} ({})").format(
+                    target_table, definitions
+                )
+            )
+            cursor.execute(
+                sql.SQL(
+                    "ALTER TABLE {} ADD COLUMN IF NOT EXISTS _loaded_at TIMESTAMPTZ"
+                ).format(target_table)
+            )
             copy_statement = sql.SQL(
                 "COPY {} ({}) FROM STDIN WITH (FORMAT CSV, HEADER TRUE)"
             ).format(staging_table, columns)
@@ -143,12 +162,27 @@ def load_csv(csv_path: Path) -> int:
                 raise RuntimeError(f"Could not count rows in {csv_path.name}")
             row_count = int(count_result[0])
 
-            cursor.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(target_table))
+            cursor.execute(sql.SQL("DELETE FROM {}").format(target_table))
             cursor.execute(
-                sql.SQL("ALTER TABLE {} RENAME TO {}").format(
-                    staging_table, sql.Identifier(table_name)
+                sql.SQL(
+                    "ALTER TABLE {} ALTER COLUMN _loaded_at "
+                    "SET DEFAULT CURRENT_TIMESTAMP"
+                ).format(target_table)
+            )
+            cursor.execute(
+                sql.SQL("ALTER TABLE {} ALTER COLUMN _loaded_at SET NOT NULL").format(
+                    target_table
                 )
             )
+            cursor.execute(
+                sql.SQL("INSERT INTO {} ({}) SELECT {} FROM {}").format(
+                    target_table,
+                    target_columns,
+                    target_columns,
+                    staging_table,
+                )
+            )
+            cursor.execute(sql.SQL("DROP TABLE {}").format(staging_table))
 
     get_run_logger().info(
         "Loaded %d rows from %s into raw.%s", row_count, csv_path.name, table_name

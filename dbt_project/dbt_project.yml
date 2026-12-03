@@ -1,0 +1,21 @@
+name: insightforge
+version: 1.0.0
+config-version: 2
+
+profile: insightforge
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  insightforge:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table

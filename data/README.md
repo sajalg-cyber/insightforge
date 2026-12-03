@@ -18,3 +18,6 @@ The raw CSV files are ignored by Git.
 
 Run the ingestion flow from the repository root with `make ingest`. It replaces
 each corresponding table in the PostgreSQL `raw` schema on every run.
+
+Each raw table also records `_loaded_at`, the batch load time used by dbt source
+freshness checks.
