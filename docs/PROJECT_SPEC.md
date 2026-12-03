@@ -248,7 +248,7 @@ Evaluation is delivered in Section 9. The 60-100-question benchmark should have 
 ## Progress
 
 - [x] Section 0: Project setup
-- [ ] Section 1: Data ingestion pipeline
+- [x] Section 1: Data ingestion pipeline
 - [ ] Section 2: dbt warehouse
 - [ ] Section 3: Semantic layer + Power BI
 - [ ] Section 4: ML layer

@@ -1,7 +1,7 @@
 PYTHON_VERSION ?= 3.12
 PYTHON ?= .venv/Scripts/python.exe
 
-.PHONY: venv install lint format-check test db-up db-down
+.PHONY: venv install lint format-check test db-up db-down ingest
 
 venv:
 	py -$(PYTHON_VERSION) -m venv .venv
@@ -23,3 +23,6 @@ db-up:
 
 db-down:
 	docker compose down
+
+ingest:
+	$(PYTHON) -m pipeline.ingest
